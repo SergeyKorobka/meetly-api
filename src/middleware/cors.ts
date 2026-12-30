@@ -8,7 +8,7 @@ export const cors: RequestHandler = (req, res, next) => {
   res.set("Access-Control-Allow-Origin", "*");
   if (req.method === "OPTIONS" && req.get("access-control-request-method") !== undefined) {
     res.set({
-      "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE",
+      "Access-Control-Allow-Methods": "GET, POST, DELETE",
       "Access-Control-Allow-Headers": "Authorization, Content-Type",
       "Access-Control-Max-Age": "86400",
     });

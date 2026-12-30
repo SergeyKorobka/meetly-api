@@ -10,7 +10,7 @@ import {
   createTestApp,
   createTestDb,
   nextEmail,
-  offlineMeetup,
+  newMeetup,
   PASSWORD,
   tokenOwner,
 } from "./helpers.js";
@@ -97,13 +97,13 @@ describe("POST /auth/login and /auth/logout", () => {
   it("signs in with the same data as after the registration", async () => {
     const email = nextEmail();
     const cookie = await accountOwner(app, email);
-    await request(app).post("/meetups").set(cookie).send(offlineMeetup);
+    await request(app).post("/meetups").set(cookie).send(newMeetup);
     const res = await login({ email, password: PASSWORD });
     expect(res.status).toBe(200);
     const mine = await request(app)
-      .get("/users/me/meetups")
+      .get("/meetups")
       .set({ Cookie: cookieOf(res) });
-    expect(mine.body.totalItems).toBe(1);
+    expect(mine.body.totalItems).toBe(13);
   });
 
   it("returns the same 401 for a wrong password, an unknown email, and empty fields", async () => {
@@ -132,17 +132,14 @@ describe("POST /auth/login and /auth/logout", () => {
 });
 
 describe("/users/me", () => {
-  it.each(["/users/me", "/users/me/meetups", "/users/me/registrations"])(
-    "%s needs the cookie: a guest and a token get 401",
-    async (path) => {
-      const token = await tokenOwner(app);
-      for (const headers of [{}, token, { Cookie: "session=nope" }]) {
-        const res = await request(app).get(path).set(headers);
-        expect(res.status).toBe(401);
-        expect(res.body).toEqual({ message: "Потрібна авторизація" });
-      }
-    },
-  );
+  it("needs the cookie: a guest and a token get 401", async () => {
+    const token = await tokenOwner(app);
+    for (const headers of [{}, token, { Cookie: "session=nope" }]) {
+      const res = await me(headers);
+      expect(res.status).toBe(401);
+      expect(res.body).toEqual({ message: "Потрібна авторизація" });
+    }
+  });
 
   it("ignores an expired session", async () => {
     const headers = await accountOwner(app);
@@ -150,43 +147,14 @@ describe("/users/me", () => {
     expect((await me(headers)).status).toBe(401);
   });
 
-  it("lists only own meetups, with filters, and registrations with the meetup", async () => {
-    const headers = await accountOwner(app);
-    expect((await request(app).get("/users/me/meetups").set(headers)).body).toEqual({
-      meetups: [],
-      page: 1,
-      perPage: 6,
-      totalItems: 0,
-      totalPages: 0,
-    });
-    await request(app).post("/meetups").set(headers).send(offlineMeetup);
-    const list = (query: string) => request(app).get(`/users/me/meetups${query}`).set(headers);
-    expect((await list("")).body.totalItems).toBe(1);
-    expect((await list("?format=online")).body.totalItems).toBe(0);
-    expect((await list("?page=x")).status).toBe(400);
-
-    await request(app)
-      .post("/meetups/m-01/registrations")
-      .set(headers)
-      .send({ name: "Ян", email: "a@b.co", tickets: 2 });
-    const res = await request(app).get("/users/me/registrations").set(headers);
-    expect(res.body).toHaveLength(1);
-    expect(res.body[0]).toMatchObject({
-      meetupId: "m-01",
-      tickets: 2,
-      meetup: { id: "m-01", seatsLeft: 122 },
-    });
-    expect(res.body[0]).not.toHaveProperty("ownerId");
-  });
-
   it("keeps a token and an account with one email apart; the cookie wins", async () => {
     const email = nextEmail();
     const token = await tokenOwner(app, email);
-    await request(app).post("/meetups").set(token).send(offlineMeetup);
+    await request(app).post("/meetups").set(token).send(newMeetup);
     const account = await accountOwner(app, email);
     const both = await request(app)
       .get("/meetups")
       .set({ ...token, ...account });
-    expect(both.body.totalItems).toBe(20);
+    expect(both.body.totalItems).toBe(12);
   });
 });

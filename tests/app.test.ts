@@ -8,11 +8,9 @@ import {
   categorySchema,
   meetupListSchema,
   meetupSchema,
-  registrationResultSchema,
-  userRegistrationSchema,
   userSchema,
 } from "../src/schemas/responses.js";
-import { accountOwner, createTestApp, createTestDb, offlineMeetup } from "./helpers.js";
+import { accountOwner, createTestApp, createTestDb, newMeetup } from "./helpers.js";
 
 const db = createTestDb();
 const app = createTestApp({ db });
@@ -29,7 +27,7 @@ describe("the app", () => {
     expect(res.body).toEqual({ message: "Не знайдено" });
   });
 
-  it("lists 6 categories without authorization", async () => {
+  it("lists 5 categories without authorization", async () => {
     const res = await request(app).get("/categories");
     expect(res.body.map((c: { id: string }) => c.id)).toEqual([
       "frontend",
@@ -37,16 +35,14 @@ describe("the app", () => {
       "ai",
       "devops",
       "design",
-      "career",
     ]);
     categorySchema.parse(res.body[0]);
   });
 
   it("serves every image of the seed and the default cover", async () => {
     const list = await request(app).get("/meetups?perPage=24");
-    const paths = list.body.meetups.flatMap(
-      (m: { coverImage: string; speaker: { avatar: string } }) => [m.coverImage, m.speaker.avatar],
-    ) as string[];
+    const paths = list.body.meetups.map((m: { coverImage: string }) => m.coverImage) as string[];
+    expect(paths).toHaveLength(12);
     const files = [...paths.map((url) => url.replace("https://images.test/meetly", "/images"))];
     for (const path of [...files, "/images/covers/default.webp"]) {
       const res = await request(app).get(path);
@@ -90,7 +86,7 @@ describe("the app", () => {
 
   it("seeds again without duplicates and without touching other meetups", async () => {
     const headers = await accountOwner(app);
-    await request(app).post("/meetups").set(headers).send(offlineMeetup);
+    await request(app).post("/meetups").set(headers).send(newMeetup);
     const before = db.select().from(meetups).all();
     seedInitialData(db);
     expect(db.select().from(meetups).all()).toEqual(before);
@@ -110,15 +106,11 @@ describe("the docs", () => {
         "GET /meetups",
         "POST /meetups",
         "GET /meetups/{id}",
-        "PATCH /meetups/{id}",
         "DELETE /meetups/{id}",
-        "POST /meetups/{id}/registrations",
         "POST /auth/register",
         "POST /auth/login",
         "POST /auth/logout",
         "GET /users/me",
-        "GET /users/me/meetups",
-        "GET /users/me/registrations",
       ].sort(),
     );
   });
@@ -132,16 +124,10 @@ describe("the docs", () => {
   it("match the real responses", async () => {
     const headers = await accountOwner(app);
     const get = async (path: string) => (await request(app).get(path).set(headers)).body;
-    const created = await request(app).post("/meetups").set(headers).send(offlineMeetup);
+    const created = await request(app).post("/meetups").set(headers).send(newMeetup);
     meetupSchema.parse(created.body);
     meetupListSchema.parse(await get("/meetups?perPage=24"));
     userSchema.parse(await get("/users/me"));
-    const registered = await request(app)
-      .post("/meetups/m-01/registrations")
-      .set(headers)
-      .send({ name: "Ян", email: "a@b.co", tickets: 1 });
-    registrationResultSchema.parse(registered.body);
-    userRegistrationSchema.array().parse(await get("/users/me/registrations"));
   });
 });
 

@@ -48,28 +48,10 @@ export async function accountOwner(app: Express, email = nextEmail()): Promise<H
 export const cookieOf = (res: request.Response) =>
   (res.get("Set-Cookie")?.[0] as string).split(";")[0] as string;
 
-export const offlineMeetup = {
+export const newMeetup = {
   title: "Тестування з Vitest",
   description: "Напишемо перші тести для компонентів разом.",
   category: "frontend",
-  format: "offline",
-  city: "Львів",
-  address: "вул. Наукова, 7",
-  link: null,
   date: "2099-05-20",
-  time: "19:00",
-  durationMin: 90,
-  price: 0,
-  capacity: 50,
-  speaker: { name: "Марія Литвин", role: "Frontend Engineer" },
-  tags: ["react"],
-};
-
-export const onlineMeetup = {
-  ...offlineMeetup,
-  title: "Онлайн про Vitest",
-  format: "online",
-  city: null,
-  address: null,
-  link: "https://meet.example.com/x",
+  city: "Львів",
 };

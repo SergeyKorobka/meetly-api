@@ -29,11 +29,6 @@ export function validationError(error: z.ZodError): createHttpError.HttpError {
   return Object.assign(createHttpError(400, first ?? "Некоректний запит"), { errors });
 }
 
-/** A 400 for one field, for the checks that need the database. */
-export function fieldError(field: string, message: string): createHttpError.HttpError {
-  return Object.assign(createHttpError(400, message), { errors: { [field]: [message] } });
-}
-
 export const notFoundHandler: RequestHandler = (_req, _res, next) => {
   next(createHttpError(404, "Не знайдено"));
 };

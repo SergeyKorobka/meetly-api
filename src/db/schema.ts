@@ -57,44 +57,11 @@ export const meetups = sqliteTable(
     categoryId: text()
       .notNull()
       .references(() => categories.id),
-    format: text({ enum: ["online", "offline"] }).notNull(),
-    city: text(),
-    address: text(),
-    link: text(),
     /** For an initial meetup this is the date before the shift, see `initialMeetupsShift`. */
     date: text().notNull(),
-    time: text().notNull(),
-    durationMin: integer().notNull(),
-    price: integer().notNull(),
-    capacity: integer().notNull(),
-    /** Seats taken before any registration through the API. 0 for meetups created by owners. */
-    seatsTaken: integer().notNull().default(0),
-    speakerName: text().notNull(),
-    speakerRole: text().notNull(),
-    /** Image paths under IMAGES_BASE_URL. */
-    speakerAvatar: text(),
+    city: text().notNull(),
+    /** The image path under IMAGES_BASE_URL. */
     coverImage: text().notNull(),
-    tags: text({ mode: "json" }).$type<string[]>().notNull(),
-    createdAt: text().notNull(),
-    updatedAt: text().notNull(),
   },
   (table) => [index("meetups_ownerId_idx").on(table.ownerId)],
-);
-
-export const registrations = sqliteTable(
-  "registrations",
-  {
-    id: text().primaryKey(),
-    meetupId: text()
-      .notNull()
-      .references(() => meetups.id, { onDelete: "cascade" }),
-    ownerId: text()
-      .notNull()
-      .references(() => owners.id),
-    name: text().notNull(),
-    email: text().notNull(),
-    tickets: integer().notNull(),
-    createdAt: text().notNull(),
-  },
-  (table) => [index("registrations_ownerId_meetupId_idx").on(table.ownerId, table.meetupId)],
 );

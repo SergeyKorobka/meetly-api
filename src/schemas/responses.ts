@@ -13,29 +13,13 @@ export const categorySchema = z
 
 export const meetupSchema = z
   .strictObject({
-    id: z.string().meta({ description: "`m-01`…`m-20` у початкових мітапів, UUID у створених" }),
+    id: z.string().meta({ description: "`m-01`…`m-12` у початкових мітапів, UUID у створених" }),
     title: z.string(),
     description: z.string(),
     category: z.string().meta({ description: "`id` категорії" }),
-    format: z.enum(["online", "offline"]),
-    city: z.string().nullable().meta({ description: "`null` для online" }),
-    address: z.string().nullable().meta({ description: "`null` для online" }),
-    link: z.string().nullable().meta({ description: "`null` для offline" }),
     date: z.string().meta({ description: "РРРР-ММ-ДД" }),
-    time: z.string().meta({ description: "ГГ:ХХ" }),
-    durationMin: z.number().int(),
-    price: z.number().int().meta({ description: "Гривні, 0 — безкоштовно" }),
-    capacity: z.number().int(),
-    seatsLeft: z.number().int().meta({ description: "Враховує лише ваші реєстрації" }),
-    speaker: z.strictObject({
-      name: z.string(),
-      role: z.string(),
-      avatar: z.string().nullable().meta({ description: "Повна адреса зображення або `null`" }),
-    }),
+    city: z.string().meta({ description: "Місто або «Онлайн»" }),
     coverImage: z.string().meta({ description: "Повна адреса зображення 1200×630" }),
-    tags: z.array(z.string()),
-    createdAt: timestamp,
-    updatedAt: timestamp,
     isOwn: z.boolean().meta({ description: "Мітап створили ви" }),
   })
   .meta({ id: "Meetup" });
@@ -49,25 +33,6 @@ export const meetupListSchema = z
     totalPages: z.number().int().meta({ description: "0, якщо мітапів немає" }),
   })
   .meta({ id: "MeetupList" });
-
-const registrationFields = {
-  id: z.string(),
-  meetupId: z.string(),
-  name: z.string(),
-  email: z.string(),
-  tickets: z.number().int(),
-  createdAt: timestamp,
-};
-
-export const registrationSchema = z.strictObject(registrationFields).meta({ id: "Registration" });
-
-export const registrationResultSchema = z
-  .strictObject({ registration: registrationSchema, seatsLeft: z.number().int() })
-  .meta({ id: "RegistrationResult" });
-
-export const userRegistrationSchema = z
-  .strictObject({ ...registrationFields, meetup: meetupSchema })
-  .meta({ id: "UserRegistration" });
 
 export const userSchema = z
   .strictObject({
@@ -90,7 +55,7 @@ export const validationErrorSchema = z
   .strictObject({
     message: z.string().meta({ description: "Текст першої помилки" }),
     errors: z.record(z.string(), z.array(z.string())).meta({
-      description: "Помилки за назвами полів. Вкладені поля через крапку: `speaker.name`",
+      description: "Помилки за назвами полів",
     }),
   })
   .meta({ id: "ValidationError" });

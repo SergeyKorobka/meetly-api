@@ -4,28 +4,25 @@ import { UNAUTHORIZED_MESSAGE } from "./middleware/owner.js";
 import { RATE_LIMIT_MESSAGE } from "./middleware/rateLimits.js";
 import { loginBodySchema, registerBodySchema } from "./schemas/auth.js";
 import {
-  createMeetupSchemas,
+  createMeetupBodySchema,
   listQuery,
   PER_PAGE_MESSAGE,
   TITLE_MESSAGE,
 } from "./schemas/meetups.js";
-import { registrationBodySchema, TICKETS_MESSAGE } from "./schemas/registrations.js";
 import {
   categorySchema,
   errorSchema,
   healthSchema,
   meetupListSchema,
   meetupSchema,
-  registrationResultSchema,
   tokenSchema,
-  userRegistrationSchema,
   userSchema,
   validationErrorSchema,
 } from "./schemas/responses.js";
 import { createTokenBodySchema, emailSchema, OWN_EMAIL_MESSAGE } from "./schemas/tokens.js";
 
 // The docs do not check a category id against the database.
-const { fields: meetupFields, patchDocs } = createMeetupSchemas(() => true);
+const meetupBody = createMeetupBodySchema(() => true);
 
 /**
  * A JSON media type. An example that does not fit its schema fails here, not in a student's UI.
@@ -45,25 +42,13 @@ const meetupBodyExample = {
   title: "Тестування React-застосунків з Vitest",
   description: "Напишемо перші тести для компонентів і розберемо, що саме варто перевіряти.",
   category: "frontend",
-  format: "offline",
-  city: "Львів",
-  address: "вул. Наукова, 7",
   date: "2099-05-20",
-  time: "19:00",
-  durationMin: 90,
-  price: 0,
-  capacity: 50,
-  speaker: { name: "Марія Литвин", role: "Frontend Engineer" },
-  tags: ["react", "testing"],
+  city: "Львів",
 };
 const ownMeetupExample = {
   id: "b9f6c2d4-3f0a-4a7e-9d51-6a0c1f2e8b77",
   ...meetupBodyExample,
-  link: null,
-  seatsLeft: 50,
-  speaker: { ...meetupBodyExample.speaker, avatar: null },
   coverImage: "https://images.example.com/covers/default.webp",
-  ...timestamps,
   isOwn: true,
 };
 const listExample = {
@@ -72,14 +57,6 @@ const listExample = {
   perPage: 6,
   totalItems: 1,
   totalPages: 1,
-};
-const registrationExample = {
-  id: "5d3a7c10-8e2b-4f6d-a1c9-2b7e4d9f0a33",
-  meetupId: "m-10",
-  name: "Олена",
-  email: "olena@example.com",
-  tickets: 2,
-  createdAt: timestamps.createdAt,
 };
 const userExample = {
   id: "0a1b7c10-8e2b-4f6d-a1c9-2b7e4d9f0a33",
@@ -102,8 +79,7 @@ function invalid(field: string, message: string): ZodOpenApiResponseObject {
 
 const unauthorized = error("Немає дійсної куки `session` або токена", UNAUTHORIZED_MESSAGE);
 const notFound = error("Мітапу немає, або його створив інший користувач", "Мітап не знайдено");
-const readOnly = error("Початковий мітап змінити не можна", "Змінювати можна лише власні мітапи");
-const titleTaken = error("Назва вже зайнята", "Мітап з такою назвою вже існує");
+const readOnly = error("Початковий мітап видалити не можна", "Видаляти можна лише власні мітапи");
 const tooMany = error("Перевищено ліміт запитів з однієї IP", RATE_LIMIT_MESSAGE);
 
 const meetupId = z.object({
@@ -130,7 +106,7 @@ export const openApiDocument = createDocument({
     title: "Meetly API",
     version: "1.0.0",
     description:
-      "Бекенд афіші IT-мітапів Meetly для блендед-занять 02–04 курсу React+Next. Дати — `РРРР-ММ-ДД`, ціни — у гривнях, кожна помилка — `{ message }`.\n\nАфішу видно всім. Щоб створювати мітапи на заняттях 02–03, отримайте токен: викличте `POST /tokens`, натисніть **Authorize** і вставте токен у `bearerAuth`. На занятті 04 замість токена працює кука `session`.\n\nСтворений мітап бачить лише його автор.",
+      "Бекенд афіші IT-мітапів Meetly для блендед-занять 02–04 курсу React+Next. Дати — `РРРР-ММ-ДД`, кожна помилка — `{ message }`.\n\nАфішу видно всім. Щоб створювати мітапи на заняттях 02–03, отримайте токен: викличте `POST /tokens`, натисніть **Authorize** і вставте токен у `bearerAuth`. На занятті 04 замість токена працює кука `session`.\n\nСтворений мітап бачить лише його автор.",
   },
   tags: [
     { name: "Токен", description: "Заняття 02–03" },
@@ -201,9 +177,9 @@ export const openApiDocument = createDocument({
     "/meetups": {
       get: {
         tags: ["Мітапи"],
-        summary: "Афіша: пошук, фільтри, сортування, сторінки",
+        summary: "Афіша: пошук, категорії, сторінки",
         description:
-          "Гість бачить 20 початкових мітапів, автор — ще й власні. Порожній параметр (`?category=`) означає, що його не задано. Повторений параметр — 400. Сторінка після останньої — 200 з `meetups: []`.",
+          "Спершу найближчі мітапи. Гість бачить 12 початкових, автор — ще й власні. Порожній параметр (`?category=`) означає, що його не задано. Повторений параметр — 400. Сторінка після останньої — 200 з `meetups: []`.",
         security: optional,
         requestParams: { query: listQuery },
         responses: {
@@ -215,9 +191,9 @@ export const openApiDocument = createDocument({
         tags: ["Мітапи"],
         summary: "Створити мітап",
         description:
-          "Обкладинка завжди стандартна (`covers/default.webp`), аватар спікера — `null`: завантаження зображень немає. Для `offline` потрібні `city` і `address`, для `online` — `link`. Назва не повторюється серед мітапів, які ви бачите.",
+          "Обкладинка завжди стандартна (`covers/default.webp`): завантаження зображень немає. Для онлайн-мітапу в `city` передайте «Онлайн». Назва не повторюється серед мітапів, які ви бачите.",
         security: required,
-        requestBody: { required: true, ...json(meetupFields, meetupBodyExample) },
+        requestBody: { required: true, ...json(meetupBody, meetupBodyExample) },
         responses: {
           201: { description: "Створений мітап", ...json(meetupSchema, ownMeetupExample) },
           400: invalid("title", TITLE_MESSAGE),
@@ -240,36 +216,9 @@ export const openApiDocument = createDocument({
           404: notFound,
         },
       },
-      patch: {
-        tags: ["Мітапи"],
-        summary: "Змінити власний мітап",
-        description:
-          "Передайте лише ті поля, які змінюються. Перевіряється мітап загалом, тож разом зі зміною `format` передайте й поля нового формату.",
-        security: required,
-        requestParams: { path: meetupId },
-        requestBody: { required: true, ...json(patchDocs, { price: 200, capacity: 80 }) },
-        responses: {
-          200: {
-            description: "Змінений мітап",
-            ...json(meetupSchema, {
-              ...ownMeetupExample,
-              price: 200,
-              capacity: 80,
-              seatsLeft: 80,
-              updatedAt: "2027-01-16T08:00:00.000Z",
-            }),
-          },
-          400: invalid("capacity", "Місць не може бути менше, ніж уже зареєстровано"),
-          401: unauthorized,
-          403: readOnly,
-          404: notFound,
-          409: titleTaken,
-        },
-      },
       delete: {
         tags: ["Мітапи"],
         summary: "Видалити власний мітап",
-        description: "Разом із мітапом видаляються реєстрації на нього.",
         security: required,
         requestParams: { path: meetupId },
         responses: {
@@ -277,36 +226,6 @@ export const openApiDocument = createDocument({
           401: unauthorized,
           403: readOnly,
           404: notFound,
-        },
-      },
-    },
-    "/meetups/{id}/registrations": {
-      post: {
-        tags: ["Мітапи"],
-        summary: "Зареєструватися на мітап",
-        description:
-          "Реєстрація з токеном або кукою зберігається і зменшує `seatsLeft` лише для вас. Гість отримує таку саму відповідь, але реєстрація не зберігається.",
-        security: optional,
-        requestParams: { path: meetupId },
-        requestBody: {
-          required: true,
-          ...json(registrationBodySchema, {
-            name: "Олена",
-            email: "olena@example.com",
-            tickets: 2,
-          }),
-        },
-        responses: {
-          201: {
-            description: "Реєстрація і скільки місць лишилося",
-            ...json(registrationResultSchema, { registration: registrationExample, seatsLeft: 3 }),
-          },
-          400: invalid("tickets", TICKETS_MESSAGE),
-          404: notFound,
-          409: error(
-            "Мітап уже відбувся, місць немає або їх менше, ніж квитків у запиті",
-            "Залишилось лише 5 місць",
-          ),
         },
       },
     },
@@ -370,42 +289,6 @@ export const openApiDocument = createDocument({
         security: cookieOnly,
         responses: {
           200: { description: "Користувач", ...json(userSchema, userExample) },
-          401: unauthorized,
-        },
-      },
-    },
-    "/users/me/meetups": {
-      get: {
-        tags: ["Користувач"],
-        summary: "Мої мітапи",
-        description:
-          "Лише мітапи, які створив користувач. Параметри ті самі, що й у `GET /meetups`.",
-        security: cookieOnly,
-        requestParams: { query: listQuery },
-        responses: {
-          200: { description: "Сторінка мітапів", ...json(meetupListSchema, listExample) },
-          400: invalid("perPage", PER_PAGE_MESSAGE),
-          401: unauthorized,
-        },
-      },
-    },
-    "/users/me/registrations": {
-      get: {
-        tags: ["Користувач"],
-        summary: "Мої реєстрації",
-        description: "Спершу найновіші.",
-        security: cookieOnly,
-        responses: {
-          200: {
-            description: "Реєстрації разом із мітапами",
-            ...json(z.array(userRegistrationSchema), [
-              {
-                ...registrationExample,
-                meetupId: ownMeetupExample.id,
-                meetup: { ...ownMeetupExample, seatsLeft: 48 },
-              },
-            ]),
-          },
           401: unauthorized,
         },
       },

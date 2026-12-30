@@ -58,7 +58,7 @@ export function createApp({
   app.use(categoriesRouter(db));
   app.use(tokensRouter(db));
   app.use(authRouter(db, { secureCookies }));
-  app.use("/users/me", usersRouter(db, { imagesBaseUrl }));
+  app.use("/users", usersRouter(db));
   app.use("/meetups", resolveOwner(db), meetupsRouter(db, { imagesBaseUrl }));
   app.use(notFoundHandler);
   app.use(errorHandler);
